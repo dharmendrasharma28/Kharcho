@@ -1,0 +1,192 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/anek-latin';
+
+:root {
+  color-scheme: light;
+  --bg: #eef3f1;
+  --surface: #ffffff;
+  --sunken: #e3ebe8;
+  --ink: #10211f;
+  --muted: #506461;
+  --line: #d5dfdb;
+  --accent: #0b5d56;
+  --on-accent: #ffffff;
+  --hero: #0b4f4a;
+  --on-hero: #ffffff;
+  --hero-muted: #b4d6d0;
+  --gold: #f7ad19;
+  --on-gold: #2b1d00;
+  --danger: #b3261e;
+  --on-danger: #ffffff;
+  --chart-grid: #dfe7e4;
+
+  --topic-blue: #257de0;
+  --topic-orange: #f47230;
+  --topic-aqua: #00b894;
+  --topic-yellow: #f2a600;
+  --topic-magenta: #ee7fac;
+  --topic-green: #008a17;
+  --topic-violet: #6a4ce2;
+  --topic-red: #ec4647;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b1413;
+  --surface: #14201e;
+  --sunken: #1e2d2a;
+  --ink: #e9f1ef;
+  --muted: #9fb3ae;
+  --line: #283a37;
+  --accent: #57c7b5;
+  --on-accent: #04201c;
+  --hero: #0d3b37;
+  --on-hero: #f3faf8;
+  --hero-muted: #9fc9c1;
+  --gold: #ffb92e;
+  --on-gold: #2b1d00;
+  --danger: #ff8a80;
+  --on-danger: #35020a;
+  --chart-grid: #263734;
+
+  --topic-blue: #338ced;
+  --topic-orange: #e76624;
+  --topic-aqua: #00a888;
+  --topic-yellow: #d28e05;
+  --topic-magenta: #e24d8b;
+  --topic-green: #0aac23;
+  --topic-violet: #9887ef;
+  --topic-red: #eb6263;
+}
+
+@theme inline {
+  --font-sans: 'Anek Latin Variable', system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-hero: var(--hero);
+  --color-on-hero: var(--on-hero);
+  --color-hero-muted: var(--hero-muted);
+  --color-gold: var(--gold);
+  --color-on-gold: var(--on-gold);
+  --color-danger: var(--danger);
+  --color-on-danger: var(--on-danger);
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    line-height: 1.4;
+    overscroll-behavior-y: none;
+  }
+  button,
+  [role='button'],
+  summary,
+  label:has(input[type='radio']) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(4 20 18 / 0.55);
+  }
+}
+
+@utility btn {
+  @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-4 text-base font-semibold transition-colors;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl bg-surface p-4 sm:p-5;
+  }
+  .btn-primary {
+    @apply btn bg-accent text-on-accent;
+  }
+  .btn-gold {
+    @apply btn bg-gold text-on-gold;
+  }
+  .btn-quiet {
+    @apply btn bg-sunken text-ink;
+  }
+  .btn-danger {
+    @apply btn bg-danger text-on-danger;
+  }
+  .icon-btn {
+    @apply inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-muted hover:bg-sunken;
+  }
+  /* 16px or larger text stops iOS Safari from zooming in when a field gets focus. */
+  .field {
+    @apply block min-h-12 w-full min-w-0 appearance-none rounded-xl border border-line bg-surface px-3.5 text-base text-ink placeholder:text-muted;
+  }
+  .field[aria-invalid='true'] {
+    @apply border-danger;
+  }
+  select.field {
+    @apply pr-9;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23778a86' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.75rem center;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-semibold;
+  }
+  .money {
+    font-variant-numeric: tabular-nums;
+  }
+  .chip {
+    @apply inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-base font-medium;
+  }
+  .chip:has(input:checked) {
+    @apply border-accent ring-1 ring-accent;
+  }
+  .chip:has(input:focus-visible) {
+    outline: 3px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.nav-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: rise 0.18s ease-out;
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(16px);
+      opacity: 0;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
