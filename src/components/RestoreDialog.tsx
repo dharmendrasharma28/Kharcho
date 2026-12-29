@@ -8,15 +8,19 @@ import { useToast } from './toast'
 import { Dialog, ErrorNote, errorText, plural } from './ui'
 
 /** Lets the user add a backup to this device's data or replace the data with it. */
-export function RestoreDialog(props: { backup: Backup; title?: string; onClose: () => void }) {
+export function RestoreDialog(props: { backup: Backup; onClose: () => void }) {
   const { backup, onClose } = props
-  const currentCount = useLiveQuery(() => repo.listExpenses().then((e) => e.length)) ?? 0
+  const current = useLiveQuery(async () => ({ count: (await repo.listExpenses()).length, isEmpty: await repo.isEmpty() }))
+  const currentCount = current?.count ?? 0
+  // With nothing on this device there is nothing to choose: load the whole backup.
+  const isEmpty = current?.isEmpty ?? false
   const toast = useToast()
-  const [mode, setMode] = useState<RestoreMode>('merge')
+  const [choice, setChoice] = useState<RestoreMode>('merge')
+  const mode = isEmpty ? 'replace' : choice
   const [agreed, setAgreed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const replacing = mode === 'replace'
+  const replacing = mode === 'replace' && !isEmpty
 
   const options: [RestoreMode, string, string][] = [
     [
@@ -32,11 +36,12 @@ export function RestoreDialog(props: { backup: Backup; title?: string; onClose: 
   ]
 
   return (
-    <Dialog title={props.title ?? 'Restore this backup?'} onClose={onClose}>
+    <Dialog title="Restore this backup?" onClose={onClose}>
       <p>
         Made {formatWhen(backup.exportedAt)}. It has {plural(backup.expenses.length, 'expense')} and{' '}
         {plural(backup.topics.length, 'topic')}.
       </p>
+      {!isEmpty && (
       <div className="mt-4 space-y-2">
         {options.map(([value, title, text]) => (
           <label key={value} className="flex gap-3 rounded-xl border border-line p-3 has-checked:border-accent has-checked:ring-1 has-checked:ring-accent">
@@ -45,7 +50,7 @@ export function RestoreDialog(props: { backup: Backup; title?: string; onClose: 
               name="restore-mode"
               className="mt-0.5 size-5 shrink-0 accent-accent"
               checked={mode === value}
-              onChange={() => setMode(value)}
+              onChange={() => setChoice(value)}
             />
             <span>
               <span className="block font-semibold">{title}</span>
@@ -54,6 +59,7 @@ export function RestoreDialog(props: { backup: Backup; title?: string; onClose: 
           </label>
         ))}
       </div>
+      )}
       {replacing && currentCount > 0 && (
         <label className="mt-3 flex min-h-11 items-center gap-3 font-medium">
           <input type="checkbox" className="size-5 shrink-0 accent-accent" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
@@ -68,14 +74,14 @@ export function RestoreDialog(props: { backup: Backup; title?: string; onClose: 
         <button
           type="button"
           className={replacing ? 'btn-danger' : 'btn-primary'}
-          disabled={busy || (replacing && currentCount > 0 && !agreed)}
+          disabled={!current || busy || (replacing && currentCount > 0 && !agreed)}
           onClick={async () => {
             setBusy(true)
             setError('')
             try {
               const r = await whileBusy(() => repo.restoreBackup(backup, mode))
               toast({
-                text: replacing
+                text: mode === 'replace'
                   ? `Restored ${plural(r.expensesAdded, 'expense')}`
                   : [
                       `${plural(r.expensesAdded, 'expense')} added`,
@@ -92,7 +98,7 @@ export function RestoreDialog(props: { backup: Backup; title?: string; onClose: 
             }
           }}
         >
-          {replacing ? 'Replace' : 'Add'}
+          {isEmpty ? 'Restore' : replacing ? 'Replace' : 'Add'}
         </button>
       </div>
     </Dialog>

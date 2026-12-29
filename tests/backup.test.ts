@@ -29,6 +29,9 @@ describe('restore', () => {
     expect(sorted(await target.repo.listExpenses())).toEqual(sorted(await source.repo.listExpenses()))
     expect(await target.repo.listTopics()).toEqual(await source.repo.listTopics())
     expect(await target.repo.getSettings()).toMatchObject({ currency: 'USD', theme: 'dark' })
+    // The file now counts as this device's latest backup, and the welcome screen is done.
+    expect(await target.repo.getSettings()).toMatchObject({ lastBackupAt: JSON.parse(file).exportedAt, welcomed: true })
+    expect(await target.repo.isEmpty()).toBe(false)
     // Restored topics still block duplicates.
     await expect(target.repo.createTopic({ name: 'FOOD' })).rejects.toThrow()
   })
@@ -68,6 +71,16 @@ describe('restore', () => {
     expect((await target.repo.listTopics()).map((x) => x.name)).toEqual(['Keep me'])
     expect(await target.repo.listExpenses()).toHaveLength(1)
   })
+})
+
+it('a fresh start removes everything, and a backup file can still bring it back', async () => {
+  const { repo } = source
+  await repo.eraseAll()
+  expect(await repo.isEmpty()).toBe(true)
+  expect(await repo.getSettings()).toMatchObject({ currency: 'INR', customPaymentModes: [] })
+  expect((await repo.getSettings()).welcomed).toBeUndefined()
+  await repo.restoreBackup(parseBackup(file), 'replace')
+  expect(await repo.listExpenses()).toHaveLength(2)
 })
 
 describe('parseBackup rejects', () => {

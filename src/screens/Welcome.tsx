@@ -1,6 +1,5 @@
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { BackupFileButton } from '../components/BackupFileButton'
-import { GoogleConnect } from '../components/GoogleConnect'
 import { APP_NAME } from '../config/app'
 import { repo } from '../db/repo'
 import { isIOS, isStandalone } from '../hooks/browser'
@@ -10,7 +9,7 @@ import { useAppData } from '../hooks/data'
 export function WelcomeScreen() {
   const navigate = useNavigate()
   const { settings, topics } = useAppData()
-  // Connecting or restoring marks the welcome as done, which leads straight to the home screen.
+  // Restoring marks the welcome as done, which leads straight to the home screen.
   if (settings.welcomed || topics.length > 0) return <Navigate to="/" replace />
   return (
     <div className="flex min-h-[calc(100dvh-2rem)] flex-col pb-6">
@@ -28,27 +27,31 @@ export function WelcomeScreen() {
         </p>
       )}
       <section className="card">
-        <h2 className="text-lg font-bold">Back up with Google</h2>
+        <h2 className="text-lg font-bold">Used this app before?</h2>
         <p className="mt-1 mb-4 text-[15px] text-muted">
-          Used the app before? Your last backup comes back. New here? Your expenses are backed up to your own Google
-          Drive, in a folder only this app can open.
+          Choose your newest backup file, and your expenses, topics and settings come back.
         </p>
-        <GoogleConnect />
-      </section>
-      <div className="mt-4 grid gap-2">
         <BackupFileButton label="Restore from a backup file" />
+      </section>
+      <section className="card mt-4">
+        <h2 className="text-lg font-bold">No backup file?</h2>
+        <p className="mt-1 mb-4 text-[15px] text-muted">Start with an empty app and add your first expense.</p>
         <button
           type="button"
-          className="btn font-semibold text-accent"
+          className="btn-primary w-full"
           onClick={async () => {
             await repo.updateSettings({ welcomed: true })
             navigate('/', { replace: true })
           }}
         >
-          Start without a backup
+          Start fresh
         </button>
-      </div>
-      <p className="mt-auto pt-6 text-sm text-muted">You can change this at any time in Settings.</p>
+      </section>
+      <p className="mt-auto pt-6 text-sm text-muted">
+        {isIOS()
+          ? 'Everything stays on this device. The app will remind you to save a backup file.'
+          : 'Everything stays on this device. On days you add expenses, a backup file is saved in your Downloads.'}
+      </p>
     </div>
   )
 }

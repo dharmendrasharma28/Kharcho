@@ -37,9 +37,12 @@ export function isValidISODate(value: string): boolean {
 
 export const addDays = (date: ISODate, n: number): ISODate => fromUTC(new Date(toUTC(date).getTime() + n * DAY_MS))
 
+/** Days from `a` to `b`. Negative when `b` is earlier. */
+export const daysBetween = (a: ISODate, b: ISODate): number =>
+  Math.round((toUTC(b).getTime() - toUTC(a).getTime()) / DAY_MS)
+
 /** Number of days in the range, counting both ends. */
-export const daysInRange = (r: DateRange): number =>
-  Math.round((toUTC(r.to).getTime() - toUTC(r.from).getTime()) / DAY_MS) + 1
+export const daysInRange = (r: DateRange): number => daysBetween(r.from, r.to) + 1
 
 const daysInMonth = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate()
 
@@ -132,3 +135,7 @@ export function formatPeriod(kind: PeriodKind, r: DateRange): string {
 /** A moment in local time, such as 29 Dec 2026, 10:12 pm. */
 export const formatWhen = (timestamp: string): string =>
   new Date(timestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+
+/** Local date and time for file names, such as 2026-07-04-1830. A unique name avoids "download again?" questions. */
+export const fileStamp = (d = new Date()) =>
+  `${todayISO(d)}-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}`

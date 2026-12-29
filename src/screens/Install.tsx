@@ -83,8 +83,9 @@ export function InstallScreen() {
       <section className="card">
         <h2 className="mb-2 text-lg font-bold">Removing the app</h2>
         <p>
-          Deleting the home screen app or clearing the browser’s site data can erase your expenses. Export a backup from
-          Settings first.
+          Deleting the home screen app or clearing the browser’s site data can erase your expenses. Tap <b>Export backup
+          file</b> in Settings first. The file stays on your phone. After installing again, choose{' '}
+          <b>Restore from a backup file</b> and pick the newest one.
         </p>
       </section>
     </div>

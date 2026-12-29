@@ -7,7 +7,7 @@ import { useToast } from './toast'
 const HOUR = 3_600_000
 
 /** Screens where a reload would lose what the user is typing. */
-const isForm = (path: string) => /^\/(add|expense|welcome)/.test(path)
+const isForm = (path: string) => /^\/(add|expense)/.test(path)
 /** True while a reload would lose something or interrupt work in progress. */
 const isUnsafe = (path: string) => isBusy() || isForm(path) || document.querySelector('dialog[open]') !== null
 

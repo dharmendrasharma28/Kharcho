@@ -2,13 +2,13 @@ import { ChevronRight, Download, FileSpreadsheet, Plus, Smartphone, Tags, Trash2
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { BackupFileButton } from '../components/BackupFileButton'
-import { GoogleSection } from '../components/GoogleSection'
 import { StartFreshDialog } from '../components/StartFreshDialog'
 import { useToast } from '../components/toast'
 import { ErrorNote, errorText, PageHeader, plural, Segmented } from '../components/ui'
 import { repo } from '../db/repo'
-import { useCloud } from '../hooks/cloud'
+import { isIOS } from '../hooks/browser'
 import { useAppData, useExpenses } from '../hooks/data'
+import type { AutoBackup } from '../lib/autoBackup'
 import { formatWhen } from '../lib/dates'
 import { exportBackupFile, exportCsv } from '../lib/exports'
 import { requestPersistentStorage } from '../lib/files'
@@ -32,7 +32,6 @@ export function SettingsScreen() {
   const { settings, topicsById } = useAppData()
   const expenses = useExpenses()
   const toast = useToast()
-  const cloud = useCloud()
   const [erasing, setErasing] = useState(false)
   const [newMode, setNewMode] = useState('')
   const [modeError, setModeError] = useState('')
@@ -46,8 +45,7 @@ export function SettingsScreen() {
   const count = expenses?.length ?? 0
   const last = settings.lastBackupAt
   const changed = last ? (expenses ?? []).filter((e) => e.updatedAt > last).length : count
-  const inGoogle = !!settings.cloud?.lastBackupAt && !cloud.hasChanges
-  const stale = !inGoogle && count > 0 && (!last || (changed > 0 && now - Date.parse(last) > 7 * DAY))
+  const stale = count > 0 && (!last || (changed > 0 && now - Date.parse(last) > 7 * DAY))
 
   const save = async (patch: Parameters<typeof repo.updateSettings>[0]) => {
     try {
@@ -68,8 +66,6 @@ export function SettingsScreen() {
     <div className="space-y-4">
       <PageHeader title="Settings" />
 
-      <GoogleSection />
-
       <Section title="Backup file">
         <div className={`mb-4 rounded-xl p-3 ${stale ? 'bg-gold text-on-gold' : 'bg-sunken'}`}>
           <p className="flex items-start gap-2 font-semibold">
@@ -85,14 +81,33 @@ export function SettingsScreen() {
           )}
         </div>
         <p className="mb-4 text-[15px] text-muted">
-          Your expenses are lost if you clear site data, remove the app or lose the phone. A backup file you keep
-          elsewhere, such as in your email, lets you bring them back.
+          {isIOS()
+            ? 'Choose “Save to Files” and the backup file stays on your iPhone even if you remove the app.'
+            : 'Backup files go to your Downloads folder and stay there even if you remove the app.'}{' '}
+          If you lose the phone they are lost too, so also keep a copy elsewhere, such as in your email.
         </p>
+        <label className="mb-4 block">
+          <span className="label">{isIOS() ? 'Remind me to save a backup' : 'Save a backup automatically'}</span>
+          <select
+            className="field"
+            value={settings.autoBackup ?? 'daily'}
+            onChange={(e) => save({ autoBackup: e.target.value as AutoBackup })}
+          >
+            <option value="daily">Every day I add or edit expenses</option>
+            <option value="weekly">Once a week</option>
+            <option value="off">Never</option>
+          </select>
+          {!isIOS() && (
+            <span className="mt-1.5 block text-sm text-muted">
+              Each backup is a complete new file, so you can delete older ones.
+            </span>
+          )}
+        </label>
         <div className="grid gap-2">
           <button
             type="button"
-            className={settings.cloud ? 'btn-quiet' : 'btn-primary'}
-            onClick={() => run(exportBackupFile, 'Backup file created. Keep it somewhere safe.', 'The backup was not created. Try again.')}
+            className="btn-primary"
+            onClick={() => run(exportBackupFile, isIOS() ? 'Backup file created' : 'Backup file saved in Downloads', 'The backup was not created. Try again.')}
           >
             <Download size={20} aria-hidden /> Export backup file
           </button>
@@ -225,8 +240,8 @@ export function SettingsScreen() {
 
       <Section title="Data on this device">
         <p className="text-[15px] text-muted">
-          {plural(count, 'expense')} and {plural(topicsById.size, 'topic')} stored here, not encrypted.{' '}
-          {settings.cloud ? 'Copies go only to your own Google Drive.' : 'Nothing is sent to a server.'}
+          {plural(count, 'expense')} and {plural(topicsById.size, 'topic')} stored here, not encrypted. Nothing is sent to a
+          server.
         </p>
         <p className="mt-2 text-[15px] text-muted">
           {persisted

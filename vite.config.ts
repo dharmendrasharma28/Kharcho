@@ -2,19 +2,16 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import { GOOGLE_API, GOOGLE_SIGN_IN, isGoogleConfigured } from './src/config/google.ts'
 import { APP_DESCRIPTION, APP_NAME, APP_SHORT_NAME, BACKGROUND_COLOR, BRAND_COLOR } from './src/config/app.ts'
 
-// Limits what the built app can contact: itself, plus Google only when Google backup is set up.
-const google = (path: string) => (isGoogleConfigured ? ` ${path}` : '')
+// Blocks the built app from contacting any other server, so expense data cannot leave the device.
 const CSP = [
   "default-src 'self'",
-  `script-src 'self'${google(`${GOOGLE_SIGN_IN}client`)}`,
-  `style-src 'self' 'unsafe-inline'${google(`${GOOGLE_SIGN_IN}style`)}`,
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self'${google(GOOGLE_SIGN_IN)}${google(GOOGLE_API)}`,
-  `frame-src ${isGoogleConfigured ? GOOGLE_SIGN_IN : "'none'"}`,
+  "connect-src 'self'",
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",

@@ -1,12 +1,11 @@
 # My Expense Tracker
 
 A personal expense tracker that opens from a web link, can be added to an Android or iPhone home screen, and works
-offline. Every expense is stored on the device. An optional Google backup keeps copies in your own Google Drive. There is
-no other server, and no analytics.
+offline. Every expense is stored on the device. Backups are files you
+export and keep yourself. There is no account, server, sync or analytics.
 
-Other documents in this folder:
+Also in this folder:
 
-- [GOOGLE_BACKUP.md](GOOGLE_BACKUP.md): switch on Google backup (about 10 minutes, once)
 - [Build specification](Expense_Tracker_PWA_Claude_Build_Specification.pdf): the original requirements
 
 ## Run it on your computer
@@ -77,15 +76,15 @@ The same steps are inside the app under *Settings → Put this app on your home 
 ## Limits to know about
 
 - **Data can be lost.** It exists only in one browser on one device. Clearing site data, removing the app, losing the
-  phone or, in rare cases, the browser reclaiming storage will erase it. Use Google backup or export files regularly.
-- **Google backup is not continuous.** Google signs apps without a server out after about an hour. Until then, new expenses
-  are backed up by themselves. After that, the home screen shows a *Back up* button.
-- **Google backup is not sync.** Two phones do not update each other. Restoring adds or replaces data when you ask for it.
-- **iPhone Safari** can delete a website's data after about seven days without a visit. Home screen apps are not subject
-  to that rule, which is another reason to install it.
-- **Starting over:** *Settings → Start fresh* erases this device and all Google backups. Untick the box to keep the backups. *Delete
-  Google backups* removes only the backups. Neither can be undone. Backup files you saved yourself, and expenses on your
-  other phones, are not touched.
+  phone or, in rare cases, the browser reclaiming storage will erase it. Only a backup file can bring it back.
+- **Automatic backup file:** on days you add or edit an expense, the first save also puts a backup file in the phone's
+  *Downloads*. It stays when the app is removed. Expenses added later that day go into the next file, so tap *Back up now*
+  before removing the app. *Settings* can change this to weekly or never. iPhones do not allow silent saving, so the home
+  screen shows a reminder and you choose *Save to Files*.
+- **Keep a copy off the phone too**, such as in your email. A lost or reset phone loses its Downloads as well.
+- **New phone:** copy the newest backup file from the old phone, open the app on the new one and choose *Restore from a backup file*.
+- **Starting over:** *Settings → Start fresh* erases everything on the device. It cannot be undone, but backup files you saved
+  can still be restored.
 - **Nothing is encrypted**, neither the stored data nor the exported files.
 - **"Last backup"** is the time a backup file was created. The app cannot see whether you kept the file.
 - **Changing currency** changes the symbol only. Amounts are not converted.
@@ -98,13 +97,12 @@ Every screen is one phone-width column, also on a computer. React, TypeScript, V
 
 ```
 src/config/app.ts     Product name, colours and file prefix. Change the name here only.
-src/config/google.ts  Google backup settings
 src/lib/              Pure logic: money, dates, reports, validation, backup and CSV
-src/db/               Database schema, every read and write, and Google backup
+src/db/               Database schema and every read and write
 src/hooks/            Live data and browser features
 src/components/       Shared interface parts
 src/screens/          One file per screen
-tests/                Money, dates, reports, topics, backup, CSV, Google backup and database upgrades
+tests/                Money, dates, reports, topics, backup, CSV and database upgrades
 public/               Icons and the script that applies the theme before first paint
 scripts/              make-icons.sh regenerates the PNG icons
 ```
@@ -118,6 +116,4 @@ Design decisions:
   its history. Deleting a used topic requires moving its expenses to another one.
 - **Restoring** checks the whole file before writing, then runs in one transaction, so it either finishes or changes
   nothing. *Add to what is here* is the default.
-- **Google backup** writes one file per device per day and keeps the newest 10. An empty app never uploads.
-- **Privacy:** the built page has a content security policy that blocks connections to any other server. Google is allowed
-  only when Google backup is switched on.
+- **Privacy:** the built page has a content security policy that blocks connections to any other server.

@@ -3,7 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ToastProvider } from './components/toast'
 import { Loading } from './components/ui'
-import { CloudProvider } from './hooks/cloud'
+import { AutoBackup } from './hooks/backup'
 import { DataProvider, useAppData } from './hooks/data'
 import { Dashboard } from './screens/Dashboard'
 import { AddExpenseScreen, EditExpenseScreen } from './screens/ExpenseScreen'
@@ -75,7 +75,7 @@ export function App() {
         <Theme />
         <HashRouter>
           <ToastProvider>
-            <CloudProvider>
+            <AutoBackup />
             <Routes>
               <Route element={<Layout />}>
                 <Route index element={<Dashboard />} />
@@ -90,7 +90,6 @@ export function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
-            </CloudProvider>
           </ToastProvider>
         </HashRouter>
       </DataProvider>

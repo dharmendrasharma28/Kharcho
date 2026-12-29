@@ -1,15 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChartColumn, CloudUpload, Plus, ShieldCheck, Tags } from 'lucide-react'
+import { ChartColumn, Download, Plus, ShieldCheck, Tags } from 'lucide-react'
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { ExpenseRow } from '../components/ExpenseRow'
 import { SpendChart } from '../components/SpendChart'
-import { EmptyState, ErrorNote, Loading, plural, Segmented } from '../components/ui'
+import { useToast } from '../components/toast'
+import { EmptyState, errorText, Loading, plural, Segmented } from '../components/ui'
 import { repo } from '../db/repo'
-import { useToday } from '../hooks/browser'
-import { useCloud } from '../hooks/cloud'
+import { useBackupStatus } from '../hooks/backup'
+import { isIOS, useToday } from '../hooks/browser'
 import { useAppData, useExpenses } from '../hooks/data'
-import { formatMonth, formatPeriod, formatRelativeDay, periodRange } from '../lib/dates'
+import { formatMonth, formatPeriod, formatRelativeDay, formatWhen, periodRange } from '../lib/dates'
+import { exportBackupFile } from '../lib/exports'
 import { bucketize, byTopic, sumMinor, summarize, within } from '../lib/reports'
 
 type DashboardPeriod = 'week' | 'month' | 'year'
@@ -22,8 +24,9 @@ const PERIODS = [
 export function Dashboard() {
   const today = useToday()
   const { settings, topics, topicsById, money } = useAppData()
-  const cloud = useCloud()
   const [period, setPeriod] = useState<DashboardPeriod>('month')
+  const backup = useBackupStatus()
+  const toast = useToast()
   const recent = useLiveQuery(() => repo.recentExpenses(5))
 
   const week = periodRange('week', today, settings.weekStartsOn)
@@ -43,17 +46,26 @@ export function Dashboard() {
   const top = byTopic(rows)[0]
   const monthTotal = money(sumMinor(within(loaded, month)))
 
+  const backUp = async () => {
+    try {
+      if (await exportBackupFile()) toast({ text: isIOS() ? 'Backup file created' : 'Backup file saved in Downloads' })
+    } catch (e) {
+      toast({ text: errorText(e, 'The backup was not created. Try again.') })
+    }
+  }
+
   return (
     <div className="space-y-4">
-      {cloud.hasChanges && !cloud.isSignedIn && (
+      {backup.due && isIOS() && (
         <div className="flex items-center gap-3 rounded-2xl bg-gold p-3 pl-4 text-on-gold">
-          <p className="min-w-0 flex-1 text-[15px] font-semibold">You have changes that are not backed up to Google.</p>
-          <button type="button" className="btn shrink-0 bg-on-gold text-gold" disabled={cloud.busy} onClick={() => void cloud.backUpNow()}>
-            <CloudUpload size={20} aria-hidden /> Back up
+          <p className="min-w-0 flex-1 text-[15px] font-semibold">
+            Save a backup file with “Save to Files”, so your expenses survive if the app is removed.
+          </p>
+          <button type="button" className="btn shrink-0 bg-on-gold text-gold" onClick={backUp}>
+            <Download size={20} aria-hidden /> Save
           </button>
         </div>
       )}
-      {cloud.error && <ErrorNote>{cloud.error}</ErrorNote>}
       <section aria-label="Spending totals" className="rounded-3xl bg-hero p-5 text-on-hero">
         <h1 className="font-medium text-hero-muted">Spent in {formatMonth(today)}</h1>
         <p
@@ -155,10 +167,18 @@ export function Dashboard() {
       <p className="flex items-start gap-2 text-sm text-muted">
         <ShieldCheck size={17} className="mt-px shrink-0" aria-hidden />
         <span>
-          {settings.cloud ? 'Saved on this device, with backups in your Google Drive. ' : 'Saved on this device only. '}
-          <Link to="/settings" className="font-semibold text-accent underline underline-offset-2">
-            {settings.cloud ? 'Backup settings' : 'Set up a backup'}
-          </Link>
+          {backup.unsaved > 0 ? (
+            <>
+              {plural(backup.unsaved, 'expense')} added or edited since the last backup file.{' '}
+              <button type="button" className="font-semibold text-accent underline underline-offset-2" onClick={backUp}>
+                Back up now
+              </button>
+            </>
+          ) : backup.last ? (
+            `All expenses are in your backup file from ${formatWhen(backup.last)}.`
+          ) : (
+            'Your expenses are saved on this device.'
+          )}
         </span>
       </p>
     </div>

@@ -1,3 +1,5 @@
+import type { AutoBackup } from './autoBackup'
+
 export const TOPIC_COLORS = ['blue', 'orange', 'aqua', 'yellow', 'magenta', 'green', 'violet', 'red'] as const
 export type TopicColor = (typeof TOPIC_COLORS)[number]
 
@@ -37,20 +39,10 @@ export interface Settings {
   customPaymentModes: string[]
   /** When this device last produced a backup file. Not part of the backup itself. */
   lastBackupAt?: string
+  /** How often a backup file is saved without being asked. Missing means daily. Not part of the backup. */
+  autoBackup?: AutoBackup
   /** Set once the welcome screen is done. Not part of the backup. */
   welcomed?: boolean
-  /** The linked Google account. Not part of the backup. */
-  cloud?: CloudLink
-}
-
-export interface CloudLink {
-  email: string
-  lastBackupAt?: string
-  /** What the data looked like at the last backup. See repo.dataSignature. */
-  signature?: string
-  /** Today's file in Drive and the day it belongs to. */
-  fileId?: string
-  fileDay?: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
