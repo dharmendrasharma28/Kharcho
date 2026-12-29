@@ -69,7 +69,7 @@ export function InstallScreen() {
     </Steps>
   )
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Put on your home screen" back="/settings" />
       {isStandalone() ? (
         <p className="card font-semibold">You’re already using the home screen app.</p>

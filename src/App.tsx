@@ -3,6 +3,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ToastProvider } from './components/toast'
 import { Loading } from './components/ui'
+import { CloudProvider } from './hooks/cloud'
 import { DataProvider, useAppData } from './hooks/data'
 import { Dashboard } from './screens/Dashboard'
 import { AddExpenseScreen, EditExpenseScreen } from './screens/ExpenseScreen'
@@ -11,6 +12,7 @@ import { InstallScreen } from './screens/Install'
 import { ReportsScreen } from './screens/Reports'
 import { SettingsScreen } from './screens/Settings'
 import { TopicsScreen } from './screens/Topics'
+import { WelcomeScreen } from './screens/Welcome'
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
   state = { error: null as Error | null }
@@ -65,7 +67,7 @@ export function App() {
     <ErrorBoundary>
       <DataProvider
         fallback={
-          <div className="mx-auto max-w-5xl p-4">
+          <div className="app-column p-4">
             <Loading className="h-96" />
           </div>
         }
@@ -73,9 +75,11 @@ export function App() {
         <Theme />
         <HashRouter>
           <ToastProvider>
+            <CloudProvider>
             <Routes>
               <Route element={<Layout />}>
                 <Route index element={<Dashboard />} />
+                <Route path="welcome" element={<WelcomeScreen />} />
                 <Route path="history" element={<HistoryScreen />} />
                 <Route path="add" element={<AddExpenseScreen />} />
                 <Route path="expense/:id" element={<EditExpenseScreen />} />
@@ -86,6 +90,7 @@ export function App() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Routes>
+            </CloudProvider>
           </ToastProvider>
         </HashRouter>
       </DataProvider>

@@ -128,3 +128,7 @@ export function formatPeriod(kind: PeriodKind, r: DateRange): string {
   if (kind === 'year') return r.from.slice(0, 4)
   return formatRange(r)
 }
+
+/** A moment in local time, such as 29 Dec 2026, 10:12 pm. */
+export const formatWhen = (timestamp: string): string =>
+  new Date(timestamp).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })

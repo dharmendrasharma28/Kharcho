@@ -21,7 +21,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4 lg:bottom-8"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center px-4"
       >
         {toast && (
           <div className="pointer-events-auto flex min-h-12 max-w-md items-center gap-2.5 rounded-xl bg-ink px-4 py-2 font-medium text-bg shadow-lg">

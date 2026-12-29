@@ -1,12 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChartColumn, Plus, ShieldCheck, Tags } from 'lucide-react'
+import { ChartColumn, CloudUpload, Plus, ShieldCheck, Tags } from 'lucide-react'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { ExpenseRow } from '../components/ExpenseRow'
 import { SpendChart } from '../components/SpendChart'
-import { EmptyState, Loading, plural, Segmented } from '../components/ui'
+import { EmptyState, ErrorNote, Loading, plural, Segmented } from '../components/ui'
 import { repo } from '../db/repo'
-import { isStandalone, useToday } from '../hooks/browser'
+import { useToday } from '../hooks/browser'
+import { useCloud } from '../hooks/cloud'
 import { useAppData, useExpenses } from '../hooks/data'
 import { formatMonth, formatPeriod, formatRelativeDay, periodRange } from '../lib/dates'
 import { bucketize, byTopic, sumMinor, summarize, within } from '../lib/reports'
@@ -20,7 +21,8 @@ const PERIODS = [
 
 export function Dashboard() {
   const today = useToday()
-  const { settings, topicsById, money } = useAppData()
+  const { settings, topics, topicsById, money } = useAppData()
+  const cloud = useCloud()
   const [period, setPeriod] = useState<DashboardPeriod>('month')
   const recent = useLiveQuery(() => repo.recentExpenses(5))
 
@@ -33,6 +35,7 @@ export function Dashboard() {
     to: week.to > year.to ? week.to : year.to,
   })
   if (!loaded || !recent) return <Loading className="h-96" />
+  if (!settings.welcomed && topics.length === 0) return <Navigate to="/welcome" replace />
 
   const range = { week, month, year }[period]
   const rows = within(loaded, range)
@@ -42,31 +45,40 @@ export function Dashboard() {
 
   return (
     <div className="space-y-4">
-      <section aria-label="Spending totals" className="rounded-3xl bg-hero p-5 text-on-hero sm:p-7">
+      {cloud.hasChanges && !cloud.isSignedIn && (
+        <div className="flex items-center gap-3 rounded-2xl bg-gold p-3 pl-4 text-on-gold">
+          <p className="min-w-0 flex-1 text-[15px] font-semibold">You have changes that are not backed up to Google.</p>
+          <button type="button" className="btn shrink-0 bg-on-gold text-gold" disabled={cloud.busy} onClick={() => void cloud.backUpNow()}>
+            <CloudUpload size={20} aria-hidden /> Back up
+          </button>
+        </div>
+      )}
+      {cloud.error && <ErrorNote>{cloud.error}</ErrorNote>}
+      <section aria-label="Spending totals" className="rounded-3xl bg-hero p-5 text-on-hero">
         <h1 className="font-medium text-hero-muted">Spent in {formatMonth(today)}</h1>
         <p
           data-testid="month-total"
-          className={`money mt-1 leading-tight font-bold tracking-tight ${monthTotal.length > 13 ? 'text-3xl' : 'text-[2.75rem]'} sm:text-5xl`}
+          className={`money mt-1 leading-tight font-bold tracking-tight ${monthTotal.length > 13 ? 'text-3xl' : 'text-[2.75rem]'}`}
         >
           {monthTotal}
         </p>
         <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-on-hero/20 pt-4">
           <div>
             <dt className="text-hero-muted">Today</dt>
-            <dd data-testid="today-total" className="money text-lg font-semibold break-all sm:text-xl">
+            <dd data-testid="today-total" className="money text-lg font-semibold break-all">
               {money(sumMinor(within(loaded, { from: today, to: today })))}
             </dd>
           </div>
           <div>
             <dt className="text-hero-muted">This week</dt>
-            <dd data-testid="week-total" className="money text-lg font-semibold break-all sm:text-xl">
+            <dd data-testid="week-total" className="money text-lg font-semibold break-all">
               {money(sumMinor(within(loaded, week)))}
             </dd>
           </div>
         </dl>
       </section>
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+      <div className="grid grid-cols-3 gap-2">
         {(
           [
             ['/add', 'Add expense', Plus],
@@ -77,7 +89,7 @@ export function Dashboard() {
           <Link
             key={to}
             to={to}
-            className="flex min-h-18 flex-col items-center justify-center gap-1 rounded-2xl bg-surface px-1 py-3 text-center text-[15px] font-semibold hover:bg-sunken sm:flex-row sm:gap-2"
+            className="flex min-h-18 flex-col items-center justify-center gap-1 rounded-2xl bg-surface px-1 py-3 text-center text-[15px] font-semibold hover:bg-sunken"
           >
             <Icon size={21} className="text-accent" aria-hidden />
             {label}
@@ -89,23 +101,15 @@ export function Dashboard() {
         <EmptyState
           title="Add your first expense"
           action={
-            <>
-              <Link to="/add" className="btn-gold">
-                <Plus size={20} aria-hidden /> Add expense
-              </Link>
-              {!isStandalone() && (
-                <Link to="/install" className="btn-quiet">
-                  Put on home screen
-                </Link>
-              )}
-            </>
+            <Link to="/add" className="btn-gold">
+              <Plus size={20} aria-hidden /> Add expense
+            </Link>
           }
         >
-          Enter an amount, name a topic such as Food or Rent, and your totals and charts appear here. Everything is
-          saved on this device only.
+          Enter an amount, name a topic such as Food or Rent, and your totals and charts appear here.
         </EmptyState>
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+        <div className="space-y-4">
           <section className="card min-w-0" aria-label="Spending chart">
             <Segmented label="Dashboard period" value={period} options={PERIODS} onChange={setPeriod} />
             <div className="mt-4 mb-3 flex flex-wrap justify-between gap-x-6 gap-y-2">
@@ -115,7 +119,7 @@ export function Dashboard() {
                 <p className="text-sm text-muted">{plural(count, 'expense')}</p>
               </div>
               {top && (
-                <div className="min-w-0 sm:text-right">
+                <div className="min-w-0">
                   <p className="text-sm text-muted">Most spent on</p>
                   <p className="truncate text-xl font-bold">{topicsById.get(top.key)?.name}</p>
                   <p className="money text-sm text-muted">{money(top.total)}</p>
@@ -151,11 +155,10 @@ export function Dashboard() {
       <p className="flex items-start gap-2 text-sm text-muted">
         <ShieldCheck size={17} className="mt-px shrink-0" aria-hidden />
         <span>
-          Your expenses stay on this device and do not sync.{' '}
+          {settings.cloud ? 'Saved on this device, with backups in your Google Drive. ' : 'Saved on this device only. '}
           <Link to="/settings" className="font-semibold text-accent underline underline-offset-2">
-            Back up regularly
+            {settings.cloud ? 'Backup settings' : 'Set up a backup'}
           </Link>
-          .
         </span>
       </p>
     </div>

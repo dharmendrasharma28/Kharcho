@@ -113,7 +113,7 @@ export function ReportsScreen() {
           </button>
         </div>
       ) : (
-        <div className="my-4 grid max-w-md grid-cols-2 gap-3">
+        <div className="my-4 grid grid-cols-2 gap-3">
           <label className="min-w-0">
             <span className="label">From</span>
             <input type="date" className="field px-2.5" value={customFrom} onChange={(e) => update({ from: e.target.value })} />
@@ -137,7 +137,7 @@ export function ReportsScreen() {
           <div className="space-y-4">
             <section aria-label="Summary" className="card">
               <p className="text-muted">Total spent</p>
-              <p data-testid="report-total" className="money text-3xl leading-tight font-bold break-all sm:text-4xl">
+              <p data-testid="report-total" className="money text-3xl leading-tight font-bold break-all">
                 {money(summary.total)}
               </p>
               {kind && previous && previous.total > 0 && (
@@ -168,9 +168,9 @@ export function ReportsScreen() {
                 Choose another period, or add an expense dated within it.
               </EmptyState>
             ) : (
-              <div className="grid items-start gap-4 lg:grid-cols-2">
+              <div className="space-y-4">
                 {range.from !== range.to && (
-                  <section className="card min-w-0 lg:col-span-2">
+                  <section className="card min-w-0">
                     <h2 className="mb-3 text-lg font-bold">Spending over time</h2>
                     <SpendChart
                       buckets={bucketize(rows, range, granularityFor(range), ws)}

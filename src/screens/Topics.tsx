@@ -20,7 +20,7 @@ export function TopicsScreen() {
   const close = () => setOpen(null)
 
   return (
-    <div className="max-w-2xl">
+    <div>
       <PageHeader
         title="Topics"
         back="/settings"

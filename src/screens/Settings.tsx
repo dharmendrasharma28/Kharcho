@@ -1,11 +1,15 @@
-import { ChevronRight, Download, FileSpreadsheet, Plus, Smartphone, Tags, Trash2, TriangleAlert, Upload, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronRight, Download, FileSpreadsheet, Plus, Smartphone, Tags, Trash2, TriangleAlert, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { BackupFileButton } from '../components/BackupFileButton'
+import { GoogleSection } from '../components/GoogleSection'
+import { StartFreshDialog } from '../components/StartFreshDialog'
 import { useToast } from '../components/toast'
-import { ConfirmDialog, Dialog, ErrorNote, errorText, PageHeader, plural, Segmented } from '../components/ui'
-import { repo, type RestoreMode } from '../db/repo'
+import { ErrorNote, errorText, PageHeader, plural, Segmented } from '../components/ui'
+import { repo } from '../db/repo'
+import { useCloud } from '../hooks/cloud'
 import { useAppData, useExpenses } from '../hooks/data'
-import { parseBackup, type Backup } from '../lib/backup'
+import { formatWhen } from '../lib/dates'
 import { exportBackupFile, exportCsv } from '../lib/exports'
 import { requestPersistentStorage } from '../lib/files'
 import { CURRENCIES } from '../lib/money'
@@ -14,8 +18,6 @@ import { DEFAULT_PAYMENT_MODES, type ThemeMode, type WeekStart } from '../lib/ty
 import { LIMITS } from '../lib/validation'
 
 const DAY = 86_400_000
-const formatWhen = (iso: string) =>
-  new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -30,14 +32,12 @@ export function SettingsScreen() {
   const { settings, topicsById } = useAppData()
   const expenses = useExpenses()
   const toast = useToast()
-  const [backup, setBackup] = useState<Backup | null>(null)
-  const [fileError, setFileError] = useState('')
+  const cloud = useCloud()
   const [erasing, setErasing] = useState(false)
   const [newMode, setNewMode] = useState('')
   const [modeError, setModeError] = useState('')
   const [now] = useState(() => Date.now())
   const [persisted, setPersisted] = useState<boolean | null>(null)
-  const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     void navigator.storage?.persisted?.().then(setPersisted)
@@ -46,7 +46,8 @@ export function SettingsScreen() {
   const count = expenses?.length ?? 0
   const last = settings.lastBackupAt
   const changed = last ? (expenses ?? []).filter((e) => e.updatedAt > last).length : count
-  const stale = count > 0 && (!last || (changed > 0 && now - Date.parse(last) > 7 * DAY))
+  const inGoogle = !!settings.cloud?.lastBackupAt && !cloud.hasChanges
+  const stale = !inGoogle && count > 0 && (!last || (changed > 0 && now - Date.parse(last) > 7 * DAY))
 
   const save = async (patch: Parameters<typeof repo.updateSettings>[0]) => {
     try {
@@ -64,10 +65,12 @@ export function SettingsScreen() {
   }
 
   return (
-    <div className="max-w-2xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Settings" />
 
-      <Section title="Backup and export">
+      <GoogleSection />
+
+      <Section title="Backup file">
         <div className={`mb-4 rounded-xl p-3 ${stale ? 'bg-gold text-on-gold' : 'bg-sunken'}`}>
           <p className="flex items-start gap-2 font-semibold">
             {stale && <TriangleAlert size={20} className="mt-0.5 shrink-0" aria-hidden />}
@@ -77,25 +80,23 @@ export function SettingsScreen() {
           </p>
           {count > 0 && changed > 0 && (
             <p className="mt-0.5 text-[15px]">
-              {plural(changed, 'expense')} {last ? 'added or edited since then.' : 'not backed up.'}
+              {plural(changed, 'expense')} {last ? 'added or edited since then.' : 'not in a backup file.'}
             </p>
           )}
         </div>
         <p className="mb-4 text-[15px] text-muted">
-          Your data lives only in this browser on this device. It does not sync, and it is lost if you clear site data,
-          remove the app or lose the phone. Keep a backup file somewhere else, such as your email or a computer.
+          Your expenses are lost if you clear site data, remove the app or lose the phone. A backup file you keep
+          elsewhere, such as in your email, lets you bring them back.
         </p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid gap-2">
           <button
             type="button"
-            className="btn-primary sm:col-span-2"
+            className={settings.cloud ? 'btn-quiet' : 'btn-primary'}
             onClick={() => run(exportBackupFile, 'Backup file created. Keep it somewhere safe.', 'The backup was not created. Try again.')}
           >
-            <Download size={20} aria-hidden /> Export backup
+            <Download size={20} aria-hidden /> Export backup file
           </button>
-          <button type="button" className="btn-quiet" onClick={() => fileInput.current?.click()}>
-            <Upload size={20} aria-hidden /> Restore backup
-          </button>
+          <BackupFileButton label="Restore backup file" />
           <button
             type="button"
             className="btn-quiet"
@@ -108,31 +109,10 @@ export function SettingsScreen() {
               )
             }
           >
-            <FileSpreadsheet size={20} aria-hidden /> Export CSV
+            <FileSpreadsheet size={20} aria-hidden /> Export CSV for Excel
           </button>
         </div>
-        <input
-          ref={fileInput}
-          type="file"
-          accept=".json,application/json"
-          className="hidden"
-          aria-label="Backup file"
-          onChange={async (e) => {
-            const file = e.target.files?.[0]
-            e.target.value = ''
-            if (!file) return
-            setFileError('')
-            try {
-              setBackup(parseBackup(await file.text()))
-            } catch (err) {
-              setFileError(errorText(err, 'That file could not be read. Try another one.'))
-            }
-          }}
-        />
-        {fileError && <ErrorNote>{fileError}</ErrorNote>}
-        <p className="mt-3 text-sm text-muted">
-          CSV opens in Excel or Google Sheets, but only a backup file can be restored. Neither file is encrypted.
-        </p>
+        <p className="mt-3 text-sm text-muted">Only a backup file can be restored, not a CSV. Neither file is encrypted.</p>
       </Section>
 
       <nav aria-label="More" className="card py-1">
@@ -245,8 +225,8 @@ export function SettingsScreen() {
 
       <Section title="Data on this device">
         <p className="text-[15px] text-muted">
-          {plural(count, 'expense')} and {plural(topicsById.size, 'topic')} stored here, not encrypted. Nothing is sent
-          to a server.
+          {plural(count, 'expense')} and {plural(topicsById.size, 'topic')} stored here, not encrypted.{' '}
+          {settings.cloud ? 'Copies go only to your own Google Drive.' : 'Nothing is sent to a server.'}
         </p>
         <p className="mt-2 text-[15px] text-muted">
           {persisted
@@ -267,118 +247,13 @@ export function SettingsScreen() {
           </button>
         )}
         <button type="button" className="btn mt-3 -ml-4 flex text-danger" onClick={() => setErasing(true)}>
-          <Trash2 size={20} aria-hidden /> Erase all data…
+          <Trash2 size={20} aria-hidden /> Start fresh…
         </button>
       </Section>
 
-      {backup && <RestoreDialog backup={backup} currentCount={count} onClose={() => setBackup(null)} />}
-      {erasing && (
-        <ConfirmDialog
-          title="Erase all data?"
-          confirmLabel="Erase everything"
-          onClose={() => setErasing(false)}
-          onConfirm={async () => {
-            await repo.eraseAll()
-            setErasing(false)
-            toast({ text: 'All data erased' })
-          }}
-        >
-          <p>
-            This removes {plural(count, 'expense')}, {plural(topicsById.size, 'topic')} and your settings from this
-            device. It cannot be undone.
-          </p>
-          {count > 0 && <p className="font-semibold">Export a backup first if you might need any of it.</p>}
-        </ConfirmDialog>
-      )}
+      <p className="text-center text-sm text-muted">Version of {formatWhen(__BUILD_TIME__)}</p>
+
+      {erasing && <StartFreshDialog expenses={count} topics={topicsById.size} onClose={() => setErasing(false)} />}
     </div>
-  )
-}
-
-function RestoreDialog({ backup, currentCount, onClose }: { backup: Backup; currentCount: number; onClose: () => void }) {
-  const toast = useToast()
-  const [mode, setMode] = useState<RestoreMode>('merge')
-  const [agreed, setAgreed] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const replacing = mode === 'replace'
-
-  const options: [RestoreMode, string, string][] = [
-    [
-      'merge',
-      'Add to what is here',
-      'Keeps everything on this device and adds what is missing. If an expense is in both, the one edited last is kept. Your settings stay the same.',
-    ],
-    [
-      'replace',
-      'Replace everything',
-      `Erases ${plural(currentCount, 'expense')} on this device, then loads the backup and its settings.`,
-    ],
-  ]
-
-  return (
-    <Dialog title="Restore this backup?" onClose={onClose}>
-      <p>
-        Made {formatWhen(backup.exportedAt)}. It has {plural(backup.expenses.length, 'expense')} and{' '}
-        {plural(backup.topics.length, 'topic')}.
-      </p>
-      <div className="mt-4 space-y-2">
-        {options.map(([value, title, text]) => (
-          <label key={value} className="flex gap-3 rounded-xl border border-line p-3 has-checked:border-accent has-checked:ring-1 has-checked:ring-accent">
-            <input
-              type="radio"
-              name="restore-mode"
-              className="mt-0.5 size-5 shrink-0 accent-accent"
-              checked={mode === value}
-              onChange={() => setMode(value)}
-            />
-            <span>
-              <span className="block font-semibold">{title}</span>
-              <span className="text-[15px] text-muted">{text}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-      {replacing && currentCount > 0 && (
-        <label className="mt-3 flex min-h-11 items-center gap-3 font-medium">
-          <input type="checkbox" className="size-5 shrink-0 accent-accent" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
-          I understand the expenses on this device will be erased
-        </label>
-      )}
-      {error && <ErrorNote>{error}</ErrorNote>}
-      <div className="mt-5 grid grid-cols-2 gap-3">
-        <button type="button" className="btn-quiet" onClick={onClose}>
-          Cancel
-        </button>
-        <button
-          type="button"
-          className={replacing ? 'btn-danger' : 'btn-primary'}
-          disabled={busy || (replacing && currentCount > 0 && !agreed)}
-          onClick={async () => {
-            setBusy(true)
-            setError('')
-            try {
-              const r = await repo.restoreBackup(backup, mode)
-              toast({
-                text: replacing
-                  ? `Restored ${plural(r.expensesAdded, 'expense')}`
-                  : [
-                      `${plural(r.expensesAdded, 'expense')} added`,
-                      r.expensesUpdated && `${r.expensesUpdated} updated`,
-                      r.expensesUnchanged && `${r.expensesUnchanged} already here`,
-                    ]
-                      .filter(Boolean)
-                      .join(', '),
-              })
-              onClose()
-            } catch (e) {
-              setError(errorText(e, 'The restore failed and nothing was changed. Try again.'))
-              setBusy(false)
-            }
-          }}
-        >
-          {replacing ? 'Replace' : 'Add'}
-        </button>
-      </div>
-    </Dialog>
   )
 }

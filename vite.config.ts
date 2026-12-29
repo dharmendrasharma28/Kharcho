@@ -2,16 +2,19 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { GOOGLE_API, GOOGLE_SIGN_IN, isGoogleConfigured } from './src/config/google.ts'
 import { APP_DESCRIPTION, APP_NAME, APP_SHORT_NAME, BACKGROUND_COLOR, BRAND_COLOR } from './src/config/app.ts'
 
-// Blocks the built app from contacting any other server, so expense data cannot leave the device.
+// Limits what the built app can contact: itself, plus Google only when Google backup is set up.
+const google = (path: string) => (isGoogleConfigured ? ` ${path}` : '')
 const CSP = [
   "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self' 'unsafe-inline'",
+  `script-src 'self'${google(`${GOOGLE_SIGN_IN}client`)}`,
+  `style-src 'self' 'unsafe-inline'${google(`${GOOGLE_SIGN_IN}style`)}`,
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self'${google(GOOGLE_SIGN_IN)}${google(GOOGLE_API)}`,
+  `frame-src ${isGoogleConfigured ? GOOGLE_SIGN_IN : "'none'"}`,
   "worker-src 'self'",
   "manifest-src 'self'",
   "object-src 'none'",
@@ -40,12 +43,13 @@ function htmlMeta(): Plugin {
 export default defineConfig({
   // Relative paths let the same build run at a domain root or in a sub-folder such as GitHub Pages.
   base: './',
+  define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     tailwindcss(),
     htmlMeta(),
     VitePWA({
-      // The user chooses when to reload, so an update never discards a half-typed expense.
+      // src/components/AppUpdate.tsx decides when to reload, so an update never discards a half-typed expense.
       registerType: 'prompt',
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'theme-init.js'],

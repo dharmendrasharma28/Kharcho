@@ -21,7 +21,7 @@ export function AddExpenseScreen() {
   const { topicsById, amount } = useAppData()
   return (
     <>
-      <PageHeader title="Add expense" />
+      <PageHeader title="Add expense" back="/" />
       <ExpenseForm
         submitLabel="Save expense"
         onSaved={(e, topicName) => {
@@ -30,7 +30,7 @@ export function AddExpenseScreen() {
             text: `${amount(e.amount)} saved to ${topicsById.get(e.topicId)?.name ?? topicName}`,
             action: { label: 'Add another', run: () => navigate('/add') },
           })
-          navigate('/')
+          navigate('/', { replace: true })
         }}
       />
     </>
@@ -158,7 +158,7 @@ function ExpenseForm(props: {
     <>
       <form
         noValidate
-        className="max-w-2xl space-y-6"
+        className="space-y-6"
         onSubmit={(e) => {
           e.preventDefault()
           void save()
@@ -309,10 +309,17 @@ function ExpenseForm(props: {
           />
         </div>
 
-        {saveError && <ErrorNote>{saveError}</ErrorNote>}
-        <button type="submit" className="btn-primary min-h-14 w-full text-lg" disabled={busy}>
-          {props.submitLabel}
-        </button>
+        {/* Stays at the bottom of the screen, within reach of the thumb. */}
+        <div className="sticky bottom-0 -mx-4 border-t border-line bg-bg px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {saveError && (
+            <div className="mb-3">
+              <ErrorNote>{saveError}</ErrorNote>
+            </div>
+          )}
+          <button type="submit" className="btn-primary min-h-14 w-full text-lg" disabled={busy}>
+            {props.submitLabel}
+          </button>
+        </div>
       </form>
 
       {/* Outside the form, so creating a topic never submits or resets the expense being typed. */}

@@ -23,6 +23,11 @@ export class ExpenseDatabase extends Dexie {
       topics: 'id, &nameKey',
       settings: 'id',
     })
+    // Adds an index on the edit time, used to notice changes that need backing up. Rows are unchanged.
+    this.version(2).stores({
+      expenses: 'id, expenseDate, topicId, paymentMode, amount, updatedAt',
+      topics: 'id, &nameKey, updatedAt',
+    })
   }
 }
 

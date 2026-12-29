@@ -2,7 +2,7 @@ import { createBackup, type Backup } from '../lib/backup'
 import type { DateRange } from '../lib/dates'
 import { uuid } from '../lib/id'
 import { sortExpenses } from '../lib/reports'
-import { DEFAULT_PAYMENT_MODES, DEFAULT_SETTINGS, UserError, type Expense, type Settings, type Topic } from '../lib/types'
+import { DEFAULT_PAYMENT_MODES, DEFAULT_SETTINGS, UserError, type CloudLink, type Expense, type Settings, type Topic } from '../lib/types'
 import { cleanName, expenseRecordSchema, LIMITS, nameKey, topicNameSchema } from '../lib/validation'
 import { db as appDb, type ExpenseDatabase, type TopicRow } from './db'
 
@@ -73,6 +73,31 @@ export function createRepo(db: ExpenseDatabase) {
     async updateSettings(patch: Partial<Omit<Settings, 'id'>>): Promise<void> {
       await db.transaction('rw', db.settings, async () => {
         await db.settings.put({ ...(await repo.getSettings()), ...patch, id: 'app' })
+      })
+    },
+    /** Records a finished backup, unless the account was changed or disconnected in the meantime. */
+    async updateCloud(email: string, patch: Partial<CloudLink>): Promise<void> {
+      await db.transaction('rw', db.settings, async () => {
+        const { cloud } = await repo.getSettings()
+        if (cloud?.email === email) await repo.updateSettings({ cloud: { ...cloud, ...patch } })
+      })
+    },
+    async isEmpty(): Promise<boolean> {
+      return (await db.expenses.count()) === 0 && (await db.topics.count()) === 0
+    },
+    /** A short text that changes whenever something worth backing up changes. */
+    async dataSignature(): Promise<string> {
+      return db.transaction('r', db.settings, db.topics, db.expenses, async () => {
+        const [expenses, topics, lastExpense, lastTopic, s] = await Promise.all([
+          db.expenses.count(),
+          db.topics.count(),
+          db.expenses.orderBy('updatedAt').last(),
+          db.topics.orderBy('updatedAt').last(),
+          repo.getSettings(),
+        ])
+        return JSON.stringify([
+          expenses, lastExpense?.updatedAt, topics, lastTopic?.updatedAt, s.currency, s.weekStartsOn, s.customPaymentModes,
+        ])
       })
     },
     async addPaymentMode(name: string): Promise<string> {
@@ -198,7 +223,8 @@ export function createRepo(db: ExpenseDatabase) {
           await Promise.all([db.topics.clear(), db.expenses.clear()])
           await db.topics.bulkAdd(backup.topics.map(toRow))
           await db.expenses.bulkAdd(backup.expenses)
-          await db.settings.put({ ...backup.settings, id: 'app', lastBackupAt: current.lastBackupAt })
+          const { lastBackupAt, cloud } = current
+          await db.settings.put({ ...backup.settings, id: 'app', welcomed: true, lastBackupAt, cloud })
           return {
             topicsAdded: backup.topics.length,
             expensesAdded: backup.expenses.length,

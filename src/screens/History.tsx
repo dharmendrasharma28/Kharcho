@@ -176,7 +176,7 @@ export function HistoryScreen() {
       </div>
 
       {open && (
-        <div id="filters" className="card mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div id="filters" className="card mt-3 grid grid-cols-2 gap-3">
           <label className="min-w-0">
             <span className="label">From</span>
             <input type="date" className="field px-2.5" value={from} max={to || undefined} onChange={(e) => setParam('from', e.target.value)} />

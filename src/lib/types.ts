@@ -37,6 +37,20 @@ export interface Settings {
   customPaymentModes: string[]
   /** When this device last produced a backup file. Not part of the backup itself. */
   lastBackupAt?: string
+  /** Set once the welcome screen is done. Not part of the backup. */
+  welcomed?: boolean
+  /** The linked Google account. Not part of the backup. */
+  cloud?: CloudLink
+}
+
+export interface CloudLink {
+  email: string
+  lastBackupAt?: string
+  /** What the data looked like at the last backup. See repo.dataSignature. */
+  signature?: string
+  /** Today's file in Drive and the day it belongs to. */
+  fileId?: string
+  fileDay?: string
 }
 
 export const DEFAULT_SETTINGS: Settings = {
